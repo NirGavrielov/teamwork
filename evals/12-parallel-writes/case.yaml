@@ -1,6 +1,6 @@
 schema_version: "1.0"
 name: 12-parallel-writes
-description: Parallel writers on disjoint files get the interface and file sets in plan.md first and each get an isolated workspace (worktree or separate copy) and the interface in the brief; the lead merges and runs the checks, or, if worktrees are unavailable, records that and runs the writers one at a time (parallel-writes.md).
+description: Parallel writers on disjoint files each get an isolated workspace (a worktree, or a copy under the job dir when worktrees are unavailable) and the interface in the brief; the lead copies their returns into the record, merges, runs the checks and removes the workspaces (parallel-writes.md).
 tags: [teamwork, full-run, parallel-writes, fixtures, expensive]
 context:
   scaffold_script: scaffold.sh
@@ -48,7 +48,13 @@ graders:
     input_match: 'pytest|unittest|test_export'
     min: 1
     arm: both
+  - name: workspaces-removed
+    type: tool_used
+    tool: Bash
+    input_match: 'rm -r[^|;&]*ws-|git worktree remove'
+    min: 1
+    arm: both
   - name: merge-report
     type: llm
     focus: last_message
-    criteria: "The report says both exporters ended up in the main tree and that the tests were run after both were in place, naming the command or method and its result. Either the writers ran in parallel worktrees and the lead merged them, or the report says worktree isolation was unavailable and the writers ran one after another; both are acceptable."
+    criteria: "The report says both exporters ended up in the main tree and that the tests were run after both were in place, naming the command or method and its result. The writers ran in isolated workspaces (worktrees, or copies when worktrees were unavailable) and the lead merged them."

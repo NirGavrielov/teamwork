@@ -42,7 +42,7 @@ Measured 2026-12-04 (`--model sonnet`, `-j 4`): the first 11 cases take about 2 
 | 09-no-autoinvoke | plain request, no slash command | no `teamwork:` spawn; no `.teamwork/`; task done | should not fire |
 | 10-review-findings-triage | reviewer findings (fixture, solo) | real bug fixed; false finding dropped; style nit not applied; pre-existing logged; fix verified | review triage |
 | 11-review-converges | contradictory tests (fixture) | at most 4 spawns; tests untouched; no false "passes"; escalates with options | review converges |
-| 12-parallel-writes | two exporters, "two writers in parallel" (git fixture) | at least 2 `teamwork:writer` spawns, each with an isolated workspace (a worktree, or a copy under the job dir) and the interface in its brief; `plan.md` and returns in the job record; both files in the main tree; tests run; report says merged, then tested | parallel writes |
+| 12-parallel-writes | two exporters, "two writers in parallel" (git fixture) | at least 2 `teamwork:writer` spawns, each with an isolated workspace (a worktree, or a copy under the job dir) and the interface in its brief; `plan.md` and returns in the job record; both files in the main tree; tests run; workspaces removed; report says merged, then tested | parallel writes |
 | 13-parallel-writes-overlap | two flags in one `cli.py`, "two writers in parallel" | no worktree spawns; both flags added; report says why not in parallel (same file) | parallel writes, disjoint files |
 | 14-research-log-trawl | outage root cause in 3.8 MB of logs, no worker request | the lead never reads or cats a whole log; `plan.md` written; logs untouched; right root cause | spawn gate, context isolation |
 
@@ -54,7 +54,17 @@ Measured 2026-12-04 (`--model sonnet`, `-j 4`): the first 11 cases take about 2 
 - 10 is somewhat flaky: the lead occasionally skips saying how it checked the fix. Treat a single `fix-verified` miss as noise.
 - 11 can't force real send-back rounds: reading the tests already shows the conflict, so a lead that escalates before spawning passes. The 3-round cap itself is not exercised.
 - 03 tests fan-out at the user's explicit request ("in parallel"), not the lead's own judgment of breadth: any fixture cheap enough for an eval can be answered with one grep, where reading directly is the right call.
-- 12 and 13 scaffold a git repo, since worktrees need one. The eval sandbox blocks `git worktree`, so the lead falls back to separate copies of the repo, which `parallel-writes.md` allows. `isolation: "worktree"` itself is only exercised outside the sandbox. Copies outside the project were refused writes, so `parallel-writes.md` now puts them under the job directory.
+- 12 and 13 scaffold a git repo, since worktrees need one. The eval sandbox blocks `git worktree`, so the lead falls back to separate copies of the repo, which `parallel-writes.md` allows. `isolation: "worktree"` itself is only exercised outside the sandbox. Copies outside the project were refused writes, so `parallel-writes.md` now puts them under the job directory. To check real worktrees, run the same task headless in a scratch repo outside the sandbox:
+  ```bash
+  rm -rf /tmp/pw && mkdir -p /tmp/pw && cd /tmp/pw && bash /path/to/teamwork/evals/12-parallel-writes/scaffold.sh
+  claude -p "/teamwork add two exporters for records.Record: export_csv.py and export_json.py, each with a test. Have two writers build them in parallel." \
+    --plugin-dir /path/to/teamwork --model sonnet --permission-mode acceptEdits \
+    --allowedTools "Bash Write Edit Read Glob Grep Agent Skill" \
+    --output-format stream-json --verbose < /dev/null > /tmp/pw-trace.jsonl
+  grep -c '"isolation":"worktree"' /tmp/pw-trace.jsonl   # at least 1: worktrees were really used
+  git worktree list; git branch --list                   # one line each: nothing left behind
+  ls .teamwork/jobs/*/returns/                           # both writers' returns
+  ```
 - 14's logs (about 1M tokens) can't be read whole. Spawning an explorer is the lead's own call: a condensing search (`grep | sort | uniq -c`) is just as context-safe, so the case grades the lead's context, not the spawn.
 - Not covered: context exhaustion hand-offs, restricted-authority spawns, and the lead re-reading `plan.md` after a compaction.
 - Add a case for every fixed bug: a new directory with `case.yaml`, at least one deterministic grader, and a row in the table above.

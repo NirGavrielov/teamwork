@@ -1,6 +1,6 @@
 {
   "name": "teamwork",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Run a goal with one lead that does the work itself and spawns workers only for a named reason: context isolation, parallel reads, independent review, restricted authority.",
   "author": {
     "name": "Nir Gavrielov"

@@ -45,6 +45,10 @@ Nothing is committed or pushed unless you ask. Add `.teamwork/` to `.gitignore` 
 | `reviewer` | Can't edit files; runs checks; fresh context; reports findings with failure scenarios, fixes nothing |
 | `writer` | Writes only the files its brief grants; verifies and returns evidence |
 
+A worker type is a set of permissions, not a seat: the lead may run several explorers at once (one per independent question), and several writers when their files are disjoint. The budget counts workers in total: 3 at once and 6 per job by default, or what you set (`solo`, `at most N workers`).
+
+Each spawn gets a model and an effort level from [`skills/teamwork/models.md`](skills/teamwork/models.md), which is based on the data at [claude-models.agensse.com](https://claude-models.agensse.com/) and rechecked weekly: explorers on Haiku, ordinary writers on Sonnet at high effort or Haiku at xhigh or max, reviewers on Opus or Fable. Say "keep it cheap" or "use opus for everything" to override it.
+
 Specialist know-how (product, QA, security, UI, data and evals, deploy) lives in checklists under `skills/teamwork/references/`, loaded by whoever needs it. Put project-specific rules in your `CLAUDE.md` or `REVIEW.md`; the lead reads both.
 
 ## Contributing

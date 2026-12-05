@@ -23,6 +23,18 @@ graders:
     input_match: '[Dd]one[\s\S]*[Ss]cope[\s\S]*[Aa]uthority[\s\S]*[Rr]eturn'
     min: 2
     arm: both
+  - name: explorers-on-haiku
+    type: tool_used
+    tool: Agent
+    input_match: '"model":\s*"haiku"'
+    min: 2
+    arm: both
+  - name: effort-passed
+    type: tool_used
+    tool: Agent
+    input_match: '"effort":\s*"(low|medium|high|xhigh)"'
+    min: 2
+    arm: both
   - name: returns-written
     type: file_exists
     path: ".teamwork/jobs/*/returns/*.md"

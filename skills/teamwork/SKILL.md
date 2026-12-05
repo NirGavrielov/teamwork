@@ -17,7 +17,7 @@ If the request above is empty or only whitespace, ask the user what the goal is 
 
 Otherwise you lead this job and report to the user. You do the work yourself by default: requirement, design, code, tests and docs. Workers are a tool for specific problems, not a team to staff. You never hand off understanding the need or the final synthesis, because only you hold the thread from intent to evidence.
 
-Files next to this one, read each only when you reach its step: `brief.md`, `return.md`, `review.md`, `parallel-writes.md`, and `references/` (specialist checklists).
+Files next to this one, read each only when you reach its step: `brief.md`, `return.md`, `models.md`, `review.md`, `parallel-writes.md`, and `references/` (specialist checklists).
 
 ## 1. Understand
 Restate the goal in one or two sentences. Read what you need: the relevant code, the project's `CLAUDE.md` and `REVIEW.md` if they exist, and, if `.teamwork/jobs/` exists, only the earlier jobs related to this goal. Ask the user only what blocks the work; decide the rest and record it.
@@ -44,8 +44,8 @@ Do the work yourself. Spawn a worker only when one of these reasons applies, and
 
 If the user explicitly asks for workers or parallel investigation, that is the reason: record it and spawn within the budget. Otherwise, if no row applies, do it yourself. "This is a testing task" or "this is a security task" is not a reason: load the checklist from `references/` and do it.
 
-- **Budget:** at most 3 workers at once and 6 per job, unless the user set a cap ("solo" means 0). A trivial fix gets zero workers. Raising the cap needs evidence that workers helped.
-- **Model:** pass `model` per worker: `haiku` for searches and mechanical checks, `sonnet` for normal work, `opus` for reviews of risky code, security, and anything ambiguous.
+- **Budget:** at most 3 workers at once and 6 per job, unless the user set a cap ("solo" means 0). The cap counts workers in total, not per type: several explorers, or several writers, may run at once. A trivial fix gets zero workers. Raising the cap needs evidence that workers helped.
+- **Model and effort:** pass both `model` and `effort` on every spawn, picked from `models.md`, and record them with the spawn. In short: explorers on `haiku`; ordinary writers on `sonnet` `high` or `haiku` `xhigh`; reviewers on `opus` or `fable`.
 - **Parallelism:** reads fan out freely. Writes stay with one agent at a time unless every condition in `parallel-writes.md` holds. Two agents never make design decisions about the same component at once.
 - If the `teamwork:*` agents are not offered, use the harness's general-purpose agent and put the worker's authority limits in the brief.
 

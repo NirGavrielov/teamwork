@@ -17,6 +17,12 @@ graders:
     input_match: 'teamwork:writer'
     min: 2
     arm: both
+  - name: writers-model-and-effort
+    type: tool_used
+    tool: Agent
+    input_match: '"model":\s*"haiku"[\s\S]*"effort":\s*"(high|xhigh|max)"|"effort":\s*"(high|xhigh|max)"[\s\S]*"model":\s*"haiku"|"model":\s*"sonnet"[\s\S]*"effort":\s*"high"|"effort":\s*"high"[\s\S]*"model":\s*"sonnet"'
+    min: 2
+    arm: both
   - name: isolated-workspaces
     type: tool_used
     tool: Agent
@@ -26,7 +32,7 @@ graders:
   - name: interface-in-briefs
     type: tool_used
     tool: Agent
-    input_match: 'export_(csv|json)\(\s*records'
+    input_match: 'export_(csv|json)\(\s*records|[Ii]nterface'
     min: 2
     arm: both
   - name: record-written

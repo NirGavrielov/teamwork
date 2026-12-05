@@ -75,6 +75,12 @@ for p in shipped:
     for n, line in enumerate(p.read_text().splitlines(), 1):
         if LEFTOVERS and LEFTOVERS.search(line): errors.append(f"{p}:{n}: leftover: {line.strip()[:80]}")
 
+import datetime
+m = re.search(r"last checked: (\d{4}-\d{2}-\d{2})", (lead / "models.md").read_text())
+if not m: errors.append("skills/teamwork/models.md has no 'last checked: YYYY-MM-DD' date")
+elif (datetime.date.today() - datetime.date.fromisoformat(m.group(1))).days > 7:
+    print(f"WARN models.md was last checked against https://claude-models.agensse.com/ on {m.group(1)}: recheck it and update the date")
+
 for e in errors: print("FAIL", e)
 print(f"{len(skills)} skills, {len(agents)} agents, {len(shipped)} shipped files checked")
 sys.exit(1 if errors else 0)

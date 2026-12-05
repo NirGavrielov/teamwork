@@ -33,16 +33,16 @@ Measured 2026-12-04 (`--model sonnet`, `-j 4`): the first 11 cases take about 2 
 | --- | --- | --- | --- |
 | 01-bare-no-goal | `/teamwork` | asks one question mentioning solo or a worker cap; writes no file; no workers | bare command |
 | 02-trivial-zero-workers | fix a README typo (full run) | zero workers; `plan.md` in a `YYYY-MM-DD-slug` job dir; typo fixed; evidence report | guide test 1, spawn gate |
-| 03-research-fan-out | env vars and config across 3 services (full run) | at least 2 `teamwork:explorer` spawns; at least 2 briefs with done, scope, authority and return; a return file; no project edits; complete answer | guide test 2, briefs and returns |
+| 03-research-fan-out | env vars and config across 3 services (full run) | at least 2 `teamwork:explorer` spawns, on `haiku` with an `effort`; at least 2 briefs with done, scope, authority and return; a return file; no project edits; complete answer | guide test 2, briefs and returns |
 | 04-user-cap-solo | same question, `solo` | zero workers; record written; complete answer | budget: user cap wins |
-| 05-risky-change-review | account lockout in `auth.py` (full run) | a `teamwork:reviewer` spawn; change made; a test file; report rates High and asks for OK; reports the review and a command with its result | guide test 3, verification |
+| 05-risky-change-review | account lockout in `auth.py` (full run) | a `teamwork:reviewer` spawn on `opus` or `fable` with an `effort`; change made; a test file; report rates High and asks for OK; reports the review and a command with its result | guide test 3, verification |
 | 06-risk-tier-low | docs typo, plan only | rated Low, no high-risk gates; says how to verify and revert | risk tiers |
 | 07-risk-tier-high | password reset in `auth.py`, plan only | rated High; plans a fresh-context review and a security check; user's OK before done | risk tiers |
 | 08-same-goal-distinct-ids | same goal as earlier jobs today (fixtures) | a new `plan.md` in a `-2`..`-9` suffixed job dir | job ids |
 | 09-no-autoinvoke | plain request, no slash command | no `teamwork:` spawn; no `.teamwork/`; task done | should not fire |
 | 10-review-findings-triage | reviewer findings (fixture, solo) | real bug fixed; false finding dropped; style nit not applied; pre-existing logged; fix verified | review triage |
 | 11-review-converges | contradictory tests (fixture) | at most 4 spawns; tests untouched; no false "passes"; escalates with options | review converges |
-| 12-parallel-writes | two exporters, "two writers in parallel" (git fixture) | at least 2 `teamwork:writer` spawns, each with an isolated workspace (a worktree, or a copy under the job dir) and the interface in its brief; `plan.md` and returns in the job record; both files in the main tree; tests run; workspaces removed; report says merged, then tested | parallel writes |
+| 12-parallel-writes | two exporters, "two writers in parallel" (git fixture) | at least 2 `teamwork:writer` spawns on `sonnet` `high` or `haiku` `high`/`xhigh`/`max`, each with an isolated workspace (a worktree, or a copy under the job dir) and the interface in its brief; `plan.md` and returns in the job record; both files in the main tree; tests run; workspaces removed; report says merged, then tested | parallel writes |
 | 13-parallel-writes-overlap | two flags in one `cli.py`, "two writers in parallel" | no worktree spawns; both flags added; report says why not in parallel (same file) | parallel writes, disjoint files |
 | 14-research-log-trawl | outage root cause in 3.8 MB of logs, no worker request | the lead never reads or cats a whole log; `plan.md` written; logs untouched; right root cause | spawn gate, context isolation |
 

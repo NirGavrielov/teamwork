@@ -4,7 +4,7 @@ Activate the `teamwork` skill and follow it exactly. Where it shows $ARGUMENTS, 
 
 The skill is written for Claude Code. On Gemini CLI read it this way:
 - Workers: "spawn" means calling a subagent; `teamwork:<name>` means the subagent `<name>` (explorer, reviewer, writer); the general-purpose agent is `generalist`. Call several subagents in one response for parallel reads. `isolation: "worktree"` doesn't exist: give each parallel writer its own `git worktree` yourself.
-- Models: ignore `model`; each subagent uses its own model.
+- Models: ignore `model`, `effort` and `models.md`; each subagent uses its own model.
 - Tools: Read = read_file, Write = write_file, Edit = replace, Bash = run_shell_command, Grep = grep_search, Glob = glob, asking the user = ask_user.
 - Reviews: `/security-review` doesn't exist; use the `reviewer` subagent with the security checklist.
 """

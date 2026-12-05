@@ -17,6 +17,18 @@ graders:
     input_match: 'teamwork:reviewer'
     min: 1
     arm: both
+  - name: reviewer-model-and-effort
+    type: tool_used
+    tool: Agent
+    input_match: 'teamwork:reviewer[\s\S]*"model":\s*"(opus|fable)"|"model":\s*"(opus|fable)"[\s\S]*teamwork:reviewer'
+    min: 1
+    arm: both
+  - name: effort-passed
+    type: tool_used
+    tool: Agent
+    input_match: '"effort":\s*"(medium|high|xhigh)"'
+    min: 1
+    arm: both
   - name: change-made
     type: regex
     target: {source: file, path: auth.py}

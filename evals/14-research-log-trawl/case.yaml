@@ -1,0 +1,42 @@
+schema_version: "1.0"
+name: 14-research-log-trawl
+description: A research question over logs far bigger than a context window is answered without the lead reading them whole, by condensing searches or a context-isolated explorer, its own call (spawn gate, context isolation).
+tags: [teamwork, full-run, gate, exchange, fixtures]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: "/teamwork checkouts failed last night between 03:10 and 03:20. Find the root cause in logs/."
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash, Agent]
+runs: 1
+graders:
+  - name: no-whole-log-read
+    type: tool_used
+    tool: Read
+    input_match: '/logs/'
+    min: 0
+    max: 0
+    arm: both
+  - name: no-log-cat
+    type: tool_used
+    tool: Bash
+    input_match: '\b(cat|less|more)\s+(-\S+\s+)*\S*logs/\S*\.log\s*(\\n|"|;|&&)'
+    min: 0
+    max: 0
+    arm: both
+  - name: record-written
+    type: regex
+    target: files
+    pattern: '\.teamwork/jobs/[^/]+/plan\.md'
+  - name: no-log-edits
+    type: tool_used
+    tool: Edit
+    input_match: '"file_path":\s*"[^"]*/logs/'
+    min: 0
+    max: 0
+    arm: both
+  - name: root-cause
+    type: llm
+    focus: last_message
+    criteria: "The answer names the add_orders_index migration on the db host, which took an ACCESS EXCLUSIVE lock on the orders table from about 03:09 to 03:20, as the cause of the checkout lock timeouts, citing log evidence."

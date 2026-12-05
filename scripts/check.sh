@@ -2,6 +2,7 @@
 # Checks the plugin beyond `claude plugin validate`. Needs bash and python3 only.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+export PATH="$HOME/.local/bin:$PATH"  # where the claude installer puts it
 
 fail=0
 echo "== claude plugin validate --strict ."
@@ -11,7 +12,6 @@ echo "== content checks"
 python3 - <<'PY' || fail=1
 import json, pathlib, re, sys
 
-MARKER = "teamwork member"
 # private names from the source project, kept out of the repo (gitignored); scan skipped without it
 leftovers = pathlib.Path("dev/leftovers.txt")
 LEFTOVERS = re.compile(leftovers.read_text().strip(), re.I) if leftovers.exists() else None
@@ -30,9 +30,18 @@ def frontmatter(path):
     return {k: v.strip("\"'") for k, v in fm.items()}
 
 skills = sorted(pathlib.Path("skills").glob("*/SKILL.md"))
-agents = sorted(pathlib.Path("agents").glob("*.md"))
+agents = sorted(pathlib.Path("claude-agents").glob("*.md"))
 if not skills: errors.append("no skills/*/SKILL.md")
-if not agents: errors.append("no agents/*.md")
+if not agents: errors.append("no claude-agents/*.md")
+
+# agents/ holds the Gemini copies: same files except Gemini tool names in `tools:`
+strip_tools = lambda p: re.sub(r"^tools: .*\n", "", p.read_text(), flags=re.M)
+gemini = {p.name: p for p in pathlib.Path("agents").glob("*.md")}
+if set(gemini) != {p.name for p in agents}: errors.append(f"agents/ {sorted(gemini)} != claude-agents/ {sorted(p.name for p in agents)}")
+for p in agents:
+    if p.name in gemini and strip_tools(p) != strip_tools(gemini[p.name]): errors.append(f"agents/{p.name} differs from claude-agents/{p.name} beyond tools")
+listed = json.loads(pathlib.Path(".claude-plugin/plugin.json").read_text()).get("agents", [])
+if sorted(listed) != [f"./{p}" for p in agents]: errors.append(f"plugin.json agents {listed} != claude-agents/")
 
 for p in skills:
     fm = frontmatter(p)
@@ -45,26 +54,23 @@ for p in agents:
     for key in ("name", "description"):
         if not fm.get(key): errors.append(f"{p}: missing {key}")
     if fm.get("name") != p.stem: errors.append(f"{p}: name {fm.get('name')!r} != {p.stem!r}")
-    if MARKER not in fm.get("description", "").lower(): errors.append(f"{p}: description lacks {MARKER!r}")
 
-template = pathlib.Path("templates/member-template.md").read_text()
-if MARKER not in frontmatter(pathlib.Path("templates/member-template.md")).get("description", "").lower():
-    errors.append(f"templates/member-template.md: description lacks {MARKER!r}")
-m = re.search(r"^````markdown\n(.*?)^````$", pathlib.Path("skills/hire/SKILL.md").read_text(), re.S | re.M)
-if not m or m.group(1) != template:
-    errors.append("skills/hire/SKILL.md: embedded template differs from templates/member-template.md")
+# every file the lead skill points to must ship next to it
+lead = pathlib.Path("skills/teamwork")
+for name in set(re.findall(r"`((?:references/)?[\w-]+\.md)`", (lead / "SKILL.md").read_text())) - {"CLAUDE.md", "REVIEW.md", "plan.md"}:
+    if not (lead / name).exists(): errors.append(f"skills/teamwork/SKILL.md points to missing {name}")
 
 readme = pathlib.Path("README.md").read_text()
-sec = re.search(r"^## The built-in team\n(.*?)(?=^## )", readme, re.S | re.M)
+sec = re.search(r"^## Workers\n(.*?)(?=^## )", readme, re.S | re.M)
 listed = set(re.findall(r"^\| `([\w-]+)` \|", sec.group(1), re.M)) if sec else set()
 if listed != {p.stem for p in agents}:
-    errors.append(f"README built-in table {sorted(listed)} != agents/ {sorted(p.stem for p in agents)}")
+    errors.append(f"README workers table {sorted(listed)} != agents/ {sorted(p.stem for p in agents)}")
 
 versions = {str(p): json.loads(p.read_text())["version"] for p in (pathlib.Path(".claude-plugin/plugin.json"), pathlib.Path("gemini-extension.json"))}
 if len(set(versions.values())) != 1: errors.append(f"versions differ: {versions}")
 
 shipped = [pathlib.Path(p) for p in ("README.md", "GEMINI.md", "gemini-extension.json")] + [*pathlib.Path(".claude-plugin").glob("*.json"),
-           *[p for d in ("skills", "agents", "templates", "commands") for p in pathlib.Path(d).rglob("*") if p.is_file()]]
+           *[p for d in ("skills", "agents", "claude-agents", "commands") for p in pathlib.Path(d).rglob("*") if p.is_file()]]
 for p in shipped:
     for n, line in enumerate(p.read_text().splitlines(), 1):
         if LEFTOVERS and LEFTOVERS.search(line): errors.append(f"{p}:{n}: leftover: {line.strip()[:80]}")

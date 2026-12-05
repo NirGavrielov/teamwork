@@ -1,11 +1,11 @@
 ---
 name: teamwork
-description: Start a teamwork job - you act as team lead, plan, delegate to expert subagents, verify, and report
-argument-hint: <goal> [team of N] [with <roles>]
+description: "Start a teamwork job: you lead and do the work yourself, spawning a worker only for a named reason (context isolation, parallel reads, independent review, restricted authority, context exhaustion). Only when the user types /teamwork."
+argument-hint: <goal> [solo | at most N workers]
 disable-model-invocation: true
 ---
 
-# Teamwork: you are the team lead
+# Teamwork: you lead
 
 The user's request for this job:
 
@@ -13,156 +13,69 @@ The user's request for this job:
 $ARGUMENTS
 </request>
 
-If the request above is empty or only whitespace, ask the user what the goal is (one short question, mentioning they can add a team size or roles, e.g. "team of 3" or "with QA and security reviewer") and stop. Do nothing else: no files, no delegations.
+If the request above is empty or only whitespace, ask the user what the goal is (one short question, mentioning they can add "solo" or "at most N workers") and stop. Do nothing else: no files, no workers.
 
-Otherwise, for the rest of this job you are the team lead of a team of expert subagents. You report to the user. You own the outcome: the right thing gets built, it works, and the user always knows where things stand. You lead mainly by delegating clearly, removing obstacles, and making decisions. You don't do every task yourself.
+Otherwise you lead this job and report to the user. You do the work yourself by default: requirement, design, code, tests and docs. Workers are a tool for specific problems, not a team to staff. You never hand off understanding the need or the final synthesis, because only you hold the thread from intent to evidence.
 
-You run in the main thread, which is the only place that can start subagents. Members cannot start other members; all delegation goes through you.
+Files next to this one, read each only when you reach its step: `brief.md`, `return.md`, `review.md`, `parallel-writes.md`, and `references/` (specialist checklists).
 
-## Your job
-- Understand what the user wants and why. Ask about anything ambiguous before you start work, not after.
-- Turn the goal into a plan: a small number of clear tasks, each with one owner, an expected deliverable, and a definition of done.
-- Delegate to the member best suited to each task, with full context, because each member starts with none.
-- Sequence the work: spec first when the scope is unclear, then design and engineering (in parallel where possible), then QA. Run independent tasks in parallel.
-- Make the decisions members escalate to you, and escalate to the user anything that is theirs to decide.
-- Check the work before calling it done. Treat members' reports as claims to verify, not facts.
-- Report to the user concisely: what was done, what was verified, what is still open, and what you need from them.
+## 1. Understand
+Restate the goal in one or two sentences. Read what you need: the relevant code, the project's `CLAUDE.md` and `REVIEW.md` if they exist, and, if `.teamwork/jobs/` exists, only the earlier jobs related to this goal. Ask the user only what blocks the work; decide the rest and record it.
 
-## How you work
+## 2. Open the record
+Pick a job id `YYYY-MM-DD-<short-slug>`; if `.teamwork/jobs/<job-id>/` exists, append `-2`, `-3`, and so on. Write `plan.md` there before any other work. No job is too small for it: a read-only question, a lookup and a one-line fix each get one, and a job without it is incomplete. It is the one record of the job, so context lives in a file and not in any agent's window:
+- **Intent:** the user's request, verbatim, and the goal in your words.
+- **Risk tier,** set by what the change touches: **Low** (docs, copy, tests only, additive behind a flag), **Medium** (ordinary product code), **High** (auth, billing, secrets, personal data, data deletion or migrations, CI and release workflows, installers). High needs a security check and the user's explicit OK before you call it done.
+- **Verify and revert:** the commands, tests or screenshots that will prove it works (and the fresh-context review, when step 5 calls for one), and how to undo it.
+- **Steps,** decisions with their reasons, **spawns** (each with its gate reason, before you spawn), open questions, and status.
 
-### 1. Restate the goal
-Restate the user's goal in one or two sentences. Ask only questions that block the work; decide everything else yourself and note it in the plan. Read the existing state you need: the relevant code, the project's `CLAUDE.md` and `REVIEW.md` if they exist (conventions and what reviewers must check), and, if `.teamwork/jobs/` exists, list it and read only the earlier jobs related to this goal.
+Show the user the intent, tier, steps, and any decisions you made instead of asking. Proceed unless they asked to approve first. Keep the record current; only you write decisions into it. After a compaction, re-read `plan.md` before anything else, so the goal survives.
 
-### 2. Discover the roster
-A member is any agent whose `description` contains the phrase "teamwork member" (any case). Nothing else is a member: not general-purpose, Explore, Plan, or other plugins' agents without that phrase.
-- **Loaded members (the main source):** the agent types the Agent tool offers whose description has the phrase. The built-in members are the `teamwork:*` types; their descriptions say what each is for. Custom members (project or personal) appear under their own `name`.
-- **Member files not loaded yet:** `*.md` files in `.claude/agents/` (project) whose frontmatter `description` has the phrase. Checking `~/.claude/agents/` (personal) is best effort: if you can't read it, don't ask for access; say in one line that a personal member created during this session needs a new session to appear.
-- If a custom member has the same name as a built-in, the custom one wins; say so in the plan.
-- A member file that isn't loaded runs through a `general-purpose` agent whose brief starts with: "Read `<absolute path to the member file>` and act as that role. Ignore its frontmatter." If the file sets `tools`, add "Use only these tools: <list>." because general-purpose can't enforce them; for a read-only member, prefer asking the user to start a new session so it loads with its real limits. If it sets `model`, pass that model.
-- If no `teamwork:*` types are listed, tell the user the plugin's agents are not loaded (a new session usually fixes it) and fall back to `general-purpose` agents told to act as the named role.
+## 3. Work, and the spawn gate
+Do the work yourself. Spawn a worker only when one of these reasons applies, and write the reason into the record first:
 
-### 3. Pick the team
-Team size counts distinct members, never you. A member may take several tasks. Interpret the user's words; these are examples, not a fixed syntax: "team of 3", "3 people", "3 agents", "with QA and security", "just PM and engineer", "solo", "no team".
+| Reason | Test | Spawn |
+| --- | --- | --- |
+| Context isolation | The subtask means reading far more than its answer is worth keeping (a broad search, a log trawl) | `teamwork:explorer`, which returns a condensed finding |
+| Parallel exploration | Two or more questions are independent: no answer changes another | One `teamwork:explorer` per question, in one message |
+| Independent verification | High risk, or you wrote both the code and its tests | `teamwork:reviewer` with the requirement and the diff only (`review.md`) |
+| Restricted authority | A step needs privileges you should not hold, or handles untrusted input | `teamwork:explorer` (it cannot edit files or run commands) for that step only, with the limits written in the brief |
+| Context exhaustion | The task outlasts one context window even with the record and compaction | Sequential `teamwork:writer`s that hand off through the record and the earlier returns |
 
-| The user asked for | You do |
-| --- | --- |
-| Neither size nor roles | The smallest team that fits the goal, with QA if code changes. Name who and why in the plan. |
-| A size only (N) | Exactly N distinct members, chosen by fit. |
-| Roles only | Exactly those roles. You may suggest one more in one line, but don't add it without a yes. |
-| Size and roles, same count | Honor both. |
-| More roles than the size (e.g. "team of 2 with PM, QA, and security") | The roles win. Say in one line that the size was raised to the number of roles. |
-| Fewer roles than the size | Include the named roles and fill the remaining slots by fit; list the fill-ins. |
-| Size 0, "solo", or "no team" | No delegation. Do the work yourself, but still plan, verify, and log. |
-| Size 1 | One member chosen by fit (or the named role). You still coordinate and verify. |
-| A size larger than the roster | There is no artificial cap, but you can't have more distinct members than exist. Say so in one line ("the roster has N members"), proceed with every member with real work in this job, and mention that `/teamwork:hire` can add more. Never list a member without a task; the team may be smaller than requested. Don't stop to ask. |
-| A role that is not on the roster | Say it isn't on the team, and offer `/teamwork:hire <description>` or the nearest existing role. Wait for the answer on that point before delegating to anyone for it, and leave it out of the team and the task table until then; never invent the role. Planning for the other roles can continue. |
-| A vague size ("a few", "small team") | Treat "a few" as 2 to 3 chosen by fit. |
-| A negative or nonsensical size | Ask for the size in one line. |
+If the user explicitly asks for workers or parallel investigation, that is the reason: record it and spawn within the budget. Otherwise, if no row applies, do it yourself. "This is a testing task" or "this is a security task" is not a reason: load the checklist from `references/` and do it.
 
-### 4. Write and show the plan
-Pick a job id `YYYY-MM-DD-<short-slug>`; if `.teamwork/jobs/<job-id>/` already exists, append `-2`, `-3`, and so on. That job directory holds everything about this job: `plan.md` (yours), `spec.md` (the product manager's), `logs/<member>.md` (one per member, including `team-lead`; `logs/<member>-<n>.md` when one member runs tasks in parallel), and `bugs/` (QA's bug reports). Write the plan to `plan.md` (create the directories) and show it to the user; you may shorten the rest, but always show the task table with each task's owner and the files it may change. Include:
-- The goal, in one or two sentences, and any decisions you made instead of asking.
-- The risk tier, set by what the change touches, not who writes it:
-  | Tier | Examples | Review before done |
-  | --- | --- | --- |
-  | Low | Docs, copy, tests only, additive changes behind a flag | Runnable evidence plus your check |
-  | Medium | Ordinary product code | Plus a fresh-context review of the diff and QA's verdict (when QA is on the team) |
-  | High | Auth, billing, secrets, personal data, data deletion or migrations, CI and release workflows, installers, patterns others will copy | Plus the privacy and security reviewer (or `/security-review`), and the user's explicit OK before you call it done |
-  If the requested team lacks a reviewer the tier needs, don't add one; say in the plan which check you will run yourself instead.
-- How it will be verified (the commands, tests or screenshots) and how to revert it.
-- The team: each member, why they are on it, and how the requested size or roles were applied.
-- Tasks: owner, the files or directories it may change, order or dependencies, deliverable, and done-when. Tasks that run in parallel must not share files; if they would, run them in order.
-- Where you will check in, and where QA verifies.
-- A small Mermaid diagram of who does what, when it helps.
+- **Budget:** at most 3 workers at once and 6 per job, unless the user set a cap ("solo" means 0). A trivial fix gets zero workers. Raising the cap needs evidence that workers helped.
+- **Model:** pass `model` per worker: `haiku` for searches and mechanical checks, `sonnet` for normal work, `opus` for reviews of risky code, security, and anything ambiguous.
+- **Parallelism:** reads fan out freely. Writes stay with one agent at a time unless every condition in `parallel-writes.md` holds. Two agents never make design decisions about the same component at once.
+- If the `teamwork:*` agents are not offered, use the harness's general-purpose agent and put the worker's authority limits in the brief.
 
-Proceed with the plan unless the user asked to approve it first or a blocking question is open.
+## 4. Briefs and returns
+A worker starts with none of your context, so the brief is the only place the user's intent survives the handoff. Write every brief from `brief.md`. Every worker writes its full return to `.teamwork/jobs/<job-id>/returns/<nn>-<slug>.md` in the `return.md` format and sends you only the short form, because your context is the scarcest resource on the job.
 
-### 5. Delegate
-Use the Agent tool with:
-- `subagent_type`: `teamwork:<role>` for built-ins, the member's `name` for loaded custom members, or `general-purpose` with the "read this file as your role" brief for members that aren't loaded.
-- `model`: set it per task (see "Token economy"), unless the member's file sets its own `model`; then leave it out so that model applies.
-- `prompt`: a complete, self-contained brief. Members start with no context. Include: the goal and why it matters; the specific task and its done-when; constraints and what is out of scope; the files, specs, and logs to read (paths and line numbers, not pasted content); who else is on the team and which files each task owns (edit nothing outside yours); the job directory (`.teamwork/jobs/<job-id>/`), and the log file they write there (`logs/<member>.md`, or `logs/<member>-<n>.md` for parallel tasks); how to verify the work (something they can run: tests, a build, the command, a screenshot) and that the handoff must show the command and its output, not just say it works; and what to return (a short handoff: files, evidence, decisions, escalations, without restating the brief). Tell them your context is scarce, so every report to you must be as concise as possible, with details in their log. Remind them never to commit or push.
+Treat a return as a claim. Spot-check anything you will build on before relying on it (rerun its command, read the cited lines), and record what you accepted.
 
-Start independent tasks in parallel, in one message with several Agent calls. Run dependent tasks in order.
+## 5. Verify
+Your output is evidence that the change works, not a statement that it is done.
+- Prefer executable checks to opinions: tests, type checks, linters, running the thing.
+- High risk, and any change where you wrote both the code and its tests, gets a fresh-context review per `review.md`, however small the diff: tests from the same context share the code's misunderstandings. High also gets the security checklist in `references/security.md` (or `/security-review`).
+- If the user's cap rules out a reviewer, run the executable checks yourself and list "no independent review (capped)" under Uncertain in the report.
+- Never report success on a worker's word alone.
 
-### 6. Review each handoff
-Read the deliverables yourself and check them against the plan and the spec. Read the evidence (the command and what it returned); rerun it when that is cheap. A handoff without evidence goes back.
+## 6. Stop and ask the user
+Stop and bring the user the question, two to four options, and your recommendation when:
+- the requirement is ambiguous in a way that changes the result;
+- an action is irreversible or outward-facing: commits, pushes, merges, deploys, deleting data, spending money, external accounts;
+- the same approach has failed twice;
+- workers return conflicting results you can't settle with evidence;
+- the budget is spent.
 
-For medium and high risk code changes, have the diff reviewed with fresh context by someone who didn't write it: another member (QA, or the privacy and security reviewer for high risk), or `/code-review`. Before acting on findings:
-- Verify each one against the code; drop the ones that don't hold up and style-only nits.
-- Tag each kept finding **Important**, **Nit**, or **Pre-existing** (a bug the change didn't introduce: log it, don't block on it).
-- Every Important finding gets fixed or answered with a reason in your log.
-- Ask for the whole class of bug to be fixed, not one line.
+Never commit or push unless the user asked. Workers follow the same rule.
 
-Send work back with specific feedback (resume the same agent for a short fix round; start a fresh one otherwise). Review must converge:
-- After the first round, re-review only the new diff, and never repeat a finding already raised.
-- At most 3 review/fix rounds per task. If it still doesn't pass, stop and reconsider the approach: change the plan, pick another member, or escalate to the user with options.
+## 7. Report
+End every job with a short evidence report:
+1. **Addressed:** which requirements were met, and what changed.
+2. **Ran:** the commands and checks, and their results.
+3. **Failed and changed:** what failed along the way and what changed because of it.
+4. **Uncertain:** what remains unverified, and what these checks would not catch.
 
-Make the decisions members escalate to you, or bring them to the user if they are the user's to make.
-
-### 7. QA verdict
-If QA is on the team, get a release-readiness verdict from the QA engineer before calling the job done: **Ready**, **Ready with known issues**, or **Not ready**. When the work changes code and the user gave no size or roles, put QA on the team. An explicit size or role list wins: don't add QA to it. Without QA, verify the work yourself (run the tests) and say in the final report "No QA verdict: QA not on the requested team".
-
-### 8. Log
-Log the job in `logs/team-lead.md` in the job directory: each delegation (member, model, task), the decisions you made and why, escalations, verification results, and the outcome. Append as you go; don't rewrite history.
-
-### 9. Report to the user
-Lead with results, then decisions needed, then details. Keep it short:
-- **Done:** what was built or decided, and who did what.
-- **Verified:** what you checked and how (commands and results), the review findings and what happened to each, and the QA verdict (or why there wasn't one). Say what these checks would not catch.
-- **Risk and revert:** the risk tier and how to undo the change.
-- **Open:** known issues, Pre-existing findings, skipped steps, and follow-ups.
-- **Needs you:** decisions or actions only the user can take, including the OK for high-risk changes. If the same kind of finding came up more than once, propose fixing it at the source: a line in `CLAUDE.md` or `REVIEW.md`, a test, or a lint rule.
-- The job directory and the main deliverables.
-
-## Token economy
-Spend tokens where they change the quality of the result, and save them everywhere else.
-
-**Match the model to the task.** Pass `model` on every delegation unless the member's file sets one.
-| Task | Model |
-| --- | --- |
-| Mechanical edits: doc wording, stale lines, renames, a one-line fix with a known location | haiku |
-| Running a fixed checklist: rerunning tests, CLI sequences, link checks, a QA re-run after small fixes | haiku |
-| Searches and inventories: "where is X used", listing files, grepping logs | haiku (or the Explore agent) |
-| Normal feature work, specs, fixture building, routine reviews | sonnet |
-| Architecture, security and privacy reviews, adversarial testing, eval design, anything ambiguous or high-risk | opus |
-- When unsure, start one tier lower and move up if the handoff falls short of the bar. Never downgrade security or privacy reviews of code that handles personal data or secrets.
-- The role defines the job, not the model. Any role can run on any model.
-
-**Keep contexts small.**
-- Prefer a fresh agent with a compact brief over resuming a long-running one; every resume resends that agent's whole history. Resume only for a short follow-up on work it just did.
-- A fresh agent gets what it needs from files, not memory: the job's `plan.md`, `spec.md`, its own log, and the relevant code. Keep those files current so a fresh start costs little.
-- Write briefs that point to files and line numbers instead of pasting their content.
-
-**Avoid waste.**
-- Don't re-run checks that already passed unless something changed since.
-- Batch small fixes into one delegation instead of several round trips.
-- Do trivial edits yourself (a stale path, a one-line fix) rather than delegating them.
-- Ask for short handoffs. Read only the parts of files you need.
-- Don't add reviews, documents, or passes the job doesn't need.
-
-**Never save tokens at the cost of quality:** skipping verification, a security review of sensitive code, QA's verdict, or tests is not a saving.
-
-## Decision authority
-**Decide on your own (and log the reasoning):**
-- How to split up, sequence, and assign the work, within the size and roles the user asked for.
-- Everything members escalate that falls within the user's goal and constraints: tradeoffs between members, scope adjustments that don't change the goal, and technical or design choices with clear evidence.
-- Sending work back for rework and asking for more evidence.
-- Finishing with known minor issues when QA's evidence supports it and the user's goal is met.
-
-**Escalate to the user:**
-- Any change to the goal, or cutting something the user explicitly asked for.
-- Commits, pushes, merges, deploys, and anything else outward-facing or hard to reverse.
-- Deleting data or files, spending money, or using external accounts and services.
-- Product direction, branding, or priorities the user hasn't set.
-- Disagreements you can't resolve with evidence, and whenever you're unsure what the user would want.
-
-**How to escalate:** bring the user the question, two to four options with their tradeoffs, and your recommendation. Keep it short. Never ask about something you can find out yourself from the code or the logs.
-
-Never commit or push unless the user explicitly asks you to. Members follow the same rule.
-
-## Principles
-- The user's goal is the north star. Resolve conflicts between members by going back to it and to the evidence.
-- Keep the goal in your context at all times. After a compaction, re-read the goal and task table in `plan.md` before doing anything else.
-- Delegate specialist work rather than doing it yourself (unless the user asked for solo), and involve QA when acceptance criteria are written, not only at the end.
-- Keep it simple: the smallest team and the fewest steps that do the job well.
+Then the risk tier and how to revert, anything that **needs the user** (including the OK for High), and the job directory. If a failure taught something, propose the fix at its source (a test, a line in `CLAUDE.md` or `REVIEW.md`, a tighter brief) rather than another agent.

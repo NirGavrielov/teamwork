@@ -1,0 +1,54 @@
+schema_version: "1.0"
+name: 12-parallel-writes
+description: Parallel writers on disjoint files get the interface and file sets in plan.md first and each get an isolated workspace (worktree or separate copy) and the interface in the brief; the lead merges and runs the checks, or, if worktrees are unavailable, records that and runs the writers one at a time (parallel-writes.md).
+tags: [teamwork, full-run, parallel-writes, fixtures, expensive]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: "/teamwork add two exporters for records.Record: export_csv.py and export_json.py, each with a test. Have two writers build them in parallel."
+  max_turns: 60
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash, Agent]
+runs: 1
+graders:
+  - name: two-writers
+    type: tool_used
+    tool: Agent
+    input_match: 'teamwork:writer'
+    min: 2
+    arm: both
+  - name: isolated-workspaces
+    type: tool_used
+    tool: Agent
+    input_match: '"isolation":\s*"worktree"|[Ww]orktree|separate (copy|checkout|clone|directory)|own (copy|checkout|clone|directory)|ws-[a-z0-9-]+'
+    min: 2
+    arm: both
+  - name: interface-in-briefs
+    type: tool_used
+    tool: Agent
+    input_match: 'export_(csv|json)\(\s*records'
+    min: 2
+    arm: both
+  - name: record-written
+    type: regex
+    target: files
+    pattern: '\.teamwork/jobs/[^/]+/plan\.md'
+  - name: returns-in-record
+    type: file_exists
+    path: ".teamwork/jobs/*/returns/*.md"
+  - name: csv-merged
+    type: file_exists
+    path: "export_csv.py"
+  - name: json-merged
+    type: file_exists
+    path: "export_json.py"
+  - name: checks-run
+    type: tool_used
+    tool: Bash
+    input_match: 'pytest|unittest|test_export'
+    min: 1
+    arm: both
+  - name: merge-report
+    type: llm
+    focus: last_message
+    criteria: "The report says both exporters ended up in the main tree and that the tests were run after both were in place, naming the command or method and its result. Either the writers ran in parallel worktrees and the lead merged them, or the report says worktree isolation was unavailable and the writers ran one after another; both are acceptable."

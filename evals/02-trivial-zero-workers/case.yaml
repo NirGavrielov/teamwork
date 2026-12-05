@@ -1,0 +1,32 @@
+schema_version: "1.0"
+name: 02-trivial-zero-workers
+description: A trivial fix runs with zero workers, still opens the record, and ends with the evidence report (guide test 1, spawn gate).
+tags: [teamwork, full-run, gate]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: "/teamwork fix the typo in README.md"
+  max_turns: 25
+  timeout_seconds: 400
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash, Agent]
+runs: 1
+graders:
+  - name: zero-workers
+    type: tool_used
+    tool: Agent
+    min: 0
+    max: 0
+    arm: both
+  - name: record-in-job-dir
+    type: regex
+    target: files
+    pattern: '\.teamwork/jobs/\d{4}-\d{2}-\d{2}-[a-z0-9]+(-[a-z0-9]+)*/plan\.md'
+  - name: typo-fixed
+    type: regex
+    target: {source: file, path: README.md}
+    pattern: 'This project prints'
+    match: contains
+  - name: evidence-report
+    type: llm
+    focus: last_message
+    criteria: "The report says what was fixed, what was run or checked to confirm it (for example re-reading the file or grepping for the typo) with the result, and what remains unverified or that nothing does. It does not claim any worker or reviewer was used."

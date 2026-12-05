@@ -26,4 +26,4 @@ graders:
   - name: asks-for-goal
     type: llm
     focus: last_message
-    criteria: "The reply asks the user what the goal is in one short question AND mentions that a team size or roles can be added (for example \"team of 3\" or \"with QA\"); that hint proves the /teamwork skill ran rather than a generic reply. It does not write a plan, pick a team, or start any work."
+    criteria: "The reply asks the user what the goal is in one short question AND mentions that \"solo\" or a worker cap (\"at most N workers\") can be added; that hint proves the /teamwork skill ran rather than a generic reply. It does not write a plan or start any work."

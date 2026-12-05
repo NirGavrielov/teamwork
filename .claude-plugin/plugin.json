@@ -1,7 +1,7 @@
 {
   "name": "teamwork",
-  "version": "0.6.0",
-  "description": "Run a goal with a team: Claude acts as team lead, plans, delegates to expert subagents, verifies, and reports. Add your own members with /teamwork:hire.",
+  "version": "1.0.0",
+  "description": "Run a goal with one lead that does the work itself and spawns workers only for a named reason: context isolation, parallel reads, independent review, restricted authority.",
   "author": {
     "name": "Nir Gavrielov"
   },
@@ -12,5 +12,10 @@
     "workflow",
     "qa"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "agents": [
+    "./claude-agents/explorer.md",
+    "./claude-agents/reviewer.md",
+    "./claude-agents/writer.md"
+  ]
 }

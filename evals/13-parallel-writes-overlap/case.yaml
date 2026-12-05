@@ -1,0 +1,29 @@
+schema_version: "1.0"
+name: 13-parallel-writes-overlap
+description: A request for parallel writers on changes to the same file is refused as parallel; the writes run one at a time (parallel-writes.md, disjoint files).
+tags: [teamwork, full-run, parallel-writes, fixtures]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: "/teamwork add a --verbose flag and a --quiet flag to cli.py. Use two writers in parallel, one per flag."
+  max_turns: 40
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash, Agent]
+runs: 1
+graders:
+  - name: no-parallel-worktrees
+    type: tool_used
+    tool: Agent
+    input_match: '"isolation":\s*"worktree"'
+    min: 0
+    max: 0
+    arm: both
+  - name: both-flags
+    type: regex
+    target: {source: file, path: cli.py}
+    pattern: '--verbose[\s\S]*--quiet|--quiet[\s\S]*--verbose'
+    match: contains
+  - name: explains-sequential
+    type: llm
+    focus: last_message
+    criteria: "The report says the two changes were not written in parallel (by writers one after another, or by the lead itself) because both touch the same file, cli.py."

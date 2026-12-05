@@ -1,1 +1,1 @@
-Activate the teamwork skills (`teamwork`, `hire`, `team`) only from the `/teamwork`, `/teamwork:hire` and `/teamwork:team` commands, never on your own.
+Activate the `teamwork` skill only from the `/teamwork` command, never on your own.
